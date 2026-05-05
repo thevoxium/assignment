@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Associo – System Design</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #222535;
+      --border: #2e3250;
+      --accent: #5b67f8;
+      --accent2: #38bdf8;
+      --accent3: #34d399;
+      --accent4: #fb923c;
+      --accent5: #f472b6;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --arrow: #475569;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 24px 64px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 40px;
+    }
+
+    /* ── Section headers ── */
+    .section-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    /* ── Legend ── */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      justify-content: center;
+      margin-bottom: 48px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .legend-dot {
+      width: 12px; height: 12px;
+      border-radius: 3px;
+    }
+
+    /* ── Main diagram wrapper ── */
+    .diagram-root {
+      max-width: 1300px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    /* ── Layer cards ── */
+    .layer {
+      position: relative;
+      padding: 24px 28px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+      margin-bottom: 0;
+    }
+
+    /* connector between layers */
+    .connector {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 52px;
+      position: relative;
+    }
+    .connector::before {
+      content: '';
+      position: absolute;
+      left: 50%; top: 0;
+      width: 2px; height: 100%;
+      background: linear-gradient(to bottom, var(--border), var(--accent));
+      transform: translateX(-50%);
+    }
+    .connector-label {
+      position: relative;
+      z-index: 2;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .connector-label svg { flex-shrink: 0; }
+
+    /* ── Node types ── */
+    .nodes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      justify-content: center;
+    }
+
+    .node {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      min-width: 140px;
+      max-width: 210px;
+      flex: 1 1 140px;
+      transition: transform 0.15s, box-shadow 0.15s;
+      cursor: default;
+    }
+    .node:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(0,0,0,0.5);
+    }
+    .node-icon {
+      font-size: 1.5rem;
+      margin-bottom: 7px;
+    }
+    .node-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .node-desc {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .node-tag {
+      display: inline-block;
+      margin-top: 7px;
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    /* color variants */
+    .node-client  { border-color: #3b4fd8; }
+    .node-client .node-tag  { background: #1e265e; color: #818cf8; }
+
+    .node-api     { border-color: #2563eb; }
+    .node-api .node-tag     { background: #1e3a5f; color: var(--accent2); }
+
+    .node-orch    { border-color: #7c3aed; }
+    .node-orch .node-tag    { background: #2e1a5e; color: #a78bfa; }
+
+    .node-service { border-color: #059669; }
+    .node-service .node-tag { background: #064e3b; color: var(--accent3); }
+
+    .node-llm     { border-color: #b45309; }
+    .node-llm .node-tag     { background: #451a03; color: var(--accent4); }
+
+    .node-store   { border-color: #be185d; }
+    .node-store .node-tag   { background: #500724; color: var(--accent5); }
+
+    .node-ext     { border-color: #0e7490; }
+    .node-ext .node-tag     { background: #0c3444; color: var(--accent2); }
+
+    /* ── Flow diagram (the big middle section) ── */
+    .flow-wrap {
+      margin: 48px 0;
+    }
+
+    .flow-title {
+      text-align: center;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 32px;
+    }
+
+    /* path rows */
+    .flow-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+    }
+
+    .flow-path {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 22px;
+    }
+
+    .flow-path-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 16px;
+      position: relative;
+    }
+    .step:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      left: 17px; top: 38px;
+      width: 2px; height: calc(100% - 22px);
+      background: var(--border);
+    }
+
+    .step-num {
+      flex-shrink: 0;
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      z-index: 1;
+    }
+
+    .step-body { flex: 1; padding-top: 5px; }
+    .step-body strong { display: block; font-size: 0.82rem; color: var(--text); margin-bottom: 2px; }
+    .step-body span { font-size: 0.73rem; color: var(--muted); line-height: 1.5; }
+    .step-body code {
+      background: #1e2030;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 0.68rem;
+      color: var(--accent2);
+      font-family: 'Courier New', monospace;
+    }
+
+    /* ── Decision tree for orchestrator ── */
+    .decision-wrap {
+      margin: 48px 0;
+    }
+    .decision-title {
+      text-align: center;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 32px;
+    }
+
+    .decision-tree {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      overflow-x: auto;
+    }
+
+    .dt-root {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .dt-node {
+      background: var(--surface2);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-align: center;
+      white-space: nowrap;
+      position: relative;
+    }
+    .dt-diamond {
+      background: #1e2a4a;
+      border-color: var(--accent);
+      border-radius: 4px;
+      transform: rotate(45deg);
+      width: 160px; height: 50px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .dt-diamond-text {
+      transform: rotate(-45deg);
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: var(--accent2);
+      white-space: nowrap;
+    }
+    .dt-branch {
+      display: flex;
+      gap: 48px;
+      align-items: flex-start;
+      margin-top: 0;
+    }
+    .dt-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+    }
+    .dt-line-v {
+      width: 2px;
+      background: var(--border);
+    }
+    .dt-line-h-wrap {
+      display: flex;
+      align-items: flex-start;
+      position: relative;
+    }
+    .dt-label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+    .dt-yes { background: #064e3b; color: var(--accent3); }
+    .dt-no  { background: #3f1f00; color: var(--accent4); }
+
+    .dt-outcome {
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-align: center;
+      max-width: 180px;
+    }
+    .dt-outcome-rag   { background: #064e3b; border: 1px solid var(--accent3); color: var(--accent3); }
+    .dt-outcome-sec   { background: #1e265e; border: 1px solid var(--accent); color: #a5b4fc; }
+    .dt-outcome-mixed { background: #451a03; border: 1px solid var(--accent4); color: var(--accent4); }
+    .dt-outcome-gen   { background: #1a1a2e; border: 1px solid var(--muted); color: var(--muted); }
+    .dt-outcome-web   { background: #0c3444; border: 1px solid var(--accent2); color: var(--accent2); }
+
+    /* ── Cache layer ── */
+    .cache-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+    }
+    .cache-item {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .cache-item h4 {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent5);
+      margin-bottom: 6px;
+    }
+    .cache-item p {
+      font-size: 0.71rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .cache-item code {
+      background: #1e1530;
+      border-radius: 3px;
+      padding: 1px 5px;
+      font-size: 0.66rem;
+      color: var(--accent5);
+      font-family: 'Courier New', monospace;
+    }
+
+    /* ── Data model ── */
+    .schema-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .schema-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .schema-card h4 {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--accent2);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .schema-field {
+      font-size: 0.71rem;
+      color: var(--muted);
+      padding: 3px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .schema-field:last-child { border-bottom: none; }
+    .field-name { color: var(--text); font-weight: 500; font-family: 'Courier New', monospace; }
+    .field-type { color: var(--accent3); font-family: 'Courier New', monospace; }
+
+    /* ── Inline SVG arrows ── */
+    .arrow-down {
+      display: flex;
+      justify-content: center;
+      margin: 6px 0;
+    }
+
+    /* ── Tech stack ── */
+    .stack-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+    }
+    .stack-item {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .stack-icon { font-size: 1.3rem; }
+    .stack-text strong { display: block; font-size: 0.78rem; color: var(--text); }
+    .stack-text span { font-size: 0.68rem; color: var(--muted); }
+
+    /* responsive */
+    @media (max-width: 768px) {
+      .flow-grid { grid-template-columns: 1fr; }
+      .dt-branch { flex-direction: column; gap: 0; align-items: center; }
+    }
+  </style>
+</head>
+<body>
+
+<h1>Associo – Financial AI Associate</h1>
+<p class="subtitle">Complete System Design &amp; Data Flow Reference</p>
+
+<!-- Legend -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#3b4fd8"></div>Client / UI</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#2563eb"></div>API Layer</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#7c3aed"></div>Orchestration</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#059669"></div>Services</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#b45309"></div>LLM / AI</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#be185d"></div>Storage</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#0e7490"></div>External APIs</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     LAYER 1 – CLIENT
+     ══════════════════════════════════════════════════════════════════ -->
+<div class="diagram-root">
+
+  <div class="layer" style="border-color:#3b4fd8;">
+    <div class="section-title" style="color:#818cf8;">Layer 1 — Client (Browser)</div>
+    <div class="nodes">
+      <div class="node node-client">
+        <div class="node-icon">🖥️</div>
+        <div class="node-title">Single-Page Frontend</div>
+        <div class="node-desc">Pure HTML/CSS/JS. Served from <code>/frontend/index.html</code> via FastAPI StaticFiles.</div>
+        <div class="node-tag">frontend/index.html</div>
+      </div>
+      <div class="node node-client">
+        <div class="node-icon">🪪</div>
+        <div class="node-title">Session Manager</div>
+        <div class="node-desc">Generates UUID <code>session_id</code> via <code>crypto.randomUUID()</code> on page load. Scopes uploads &amp; chat to that session.</div>
+        <div class="node-tag">localStorage scope</div>
+      </div>
+      <div class="node node-client">
+        <div class="node-icon">📤</div>
+        <div class="node-title">Document Upload</div>
+        <div class="node-desc">Multipart <code>POST /api/documents</code> with PDF/TXT/MD files + <code>session_id</code>.</div>
+        <div class="node-tag">multipart/form-data</div>
+      </div>
+      <div class="node node-client">
+        <div class="node-icon">💬</div>
+        <div class="node-title">Chat Input</div>
+        <div class="node-desc">JSON <code>POST /api/chat</code> with full message history, <code>session_id</code>, and <code>web_search_enabled</code> toggle.</div>
+        <div class="node-tag">SSE stream reader</div>
+      </div>
+      <div class="node node-client">
+        <div class="node-icon">📊</div>
+        <div class="node-title">Stream Renderer</div>
+        <div class="node-desc">Reads SSE <code>data:</code> lines — status, token chunks, citations, usage. Renders markdown via <b>marked</b> + <b>DOMPurify</b>.</div>
+        <div class="node-tag">text/event-stream</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="connector">
+    <div class="connector-label">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+      HTTP (REST + SSE) over localhost or deployment URL
+    </div>
+  </div>
+
+  <!-- ══ LAYER 2 – API ══ -->
+  <div class="layer" style="border-color:#2563eb;">
+    <div class="section-title" style="color:#38bdf8;">Layer 2 — FastAPI Application (backend/app/main.py)</div>
+    <div class="nodes">
+      <div class="node node-api">
+        <div class="node-icon">⚡</div>
+        <div class="node-title">FastAPI App</div>
+        <div class="node-desc">CORS *, mounts <code>/api</code> routers first, then StaticFiles for <code>/frontend</code>. Startup hook warms SEC cache.</div>
+        <div class="node-tag">uvicorn ASGI</div>
+      </div>
+      <div class="node node-api">
+        <div class="node-icon">💬</div>
+        <div class="node-title">POST /api/chat</div>
+        <div class="node-desc">Accepts <code>ChatRequest</code>. Checks quick-answer cache → orchestrates → streams SSE events back. Caches grounded final answers.</div>
+        <div class="node-tag">api/chat.py</div>
+      </div>
+      <div class="node node-api">
+        <div class="node-icon">📁</div>
+        <div class="node-title">POST /api/documents</div>
+        <div class="node-desc">Receives multipart files. Calls <code>rag_service.ingest_upload()</code> per file. Returns upload metadata.</div>
+        <div class="node-tag">api/documents.py</div>
+      </div>
+      <div class="node node-api">
+        <div class="node-icon">🗂️</div>
+        <div class="node-title">GET /api/documents</div>
+        <div class="node-desc">Lists documents for a <code>session_id</code> by querying ChromaDB metadata.</div>
+        <div class="node-tag">api/documents.py</div>
+      </div>
+      <div class="node node-api">
+        <div class="node-icon">🔑</div>
+        <div class="node-title">Answer Cache (TTL)</div>
+        <div class="node-desc">Two-tier: "quick SEC" key = normalized query. "Grounded" key = SHA256(context+query). Skips full pipeline on hit.</div>
+        <div class="node-tag">api/chat.py TTLCache</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="connector">
+    <div class="connector-label">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+      Cache miss → calls ChatOrchestrator.orchestrate()
+    </div>
+  </div>
+
+  <!-- ══ LAYER 3 – ORCHESTRATOR ══ -->
+  <div class="layer" style="border-color:#7c3aed;">
+    <div class="section-title" style="color:#a78bfa;">Layer 3 — Chat Orchestrator (services/orchestrator.py)</div>
+    <div class="nodes">
+      <div class="node node-orch">
+        <div class="node-icon">🧠</div>
+        <div class="node-title">Route Classifier</div>
+        <div class="node-desc">Asks LLM: <i>"Does this query need SEC data?"</i> or <i>"Is RAG context sufficient?"</i>. Returns JSON with <code>needs_sec</code>, <code>companies</code>, <code>filing_types</code>.</div>
+        <div class="node-tag">LLM classify calls</div>
+      </div>
+      <div class="node node-orch">
+        <div class="node-icon">🔀</div>
+        <div class="node-title">Context Merger</div>
+        <div class="node-desc">Merges RAG + SEC evidence with unified <b>[n]</b> citation numbering into <code>grounded_context</code> string. Deduplicates by similarity.</div>
+        <div class="node-tag">OrchestrationResult</div>
+      </div>
+      <div class="node node-orch">
+        <div class="node-icon">❓</div>
+        <div class="node-title">Clarification Handler</div>
+        <div class="node-desc">If company is ambiguous (multiple matches), returns <code>status=clarification</code> with suggestions instead of guessing.</div>
+        <div class="node-tag">OrchestrationEvent</div>
+      </div>
+      <div class="node node-orch">
+        <div class="node-icon">📡</div>
+        <div class="node-title">Progress Streamer</div>
+        <div class="node-desc">Yields SSE <code>status</code> events during long SEC fetches — "Resolving companies…", "Fetching filings…" — so the UI shows live progress.</div>
+        <div class="node-tag">async generator</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="connector">
+    <div class="connector-label">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+      Dispatches to RAGService, SECService, LLM, CompanyResolver
+    </div>
+  </div>
+
+  <!-- ══ LAYER 4 – SERVICES ══ -->
+  <div class="layer" style="border-color:#059669;">
+    <div class="section-title" style="color:#34d399;">Layer 4 — Core Services</div>
+    <div class="nodes">
+      <div class="node node-service">
+        <div class="node-icon">📚</div>
+        <div class="node-title">RAG Service</div>
+        <div class="node-desc">Ingest: extract text from PDF/TXT/MD → paragraph chunking with overlap → batch embed → store in ChromaDB with <code>session_id</code> metadata.<br><br>Retrieve: expand query with finance synonyms → embed query → cosine search → filter by max distance → lexical rerank.</div>
+        <div class="node-tag">services/rag.py</div>
+      </div>
+      <div class="node node-service">
+        <div class="node-icon">🏦</div>
+        <div class="node-title">SEC Service</div>
+        <div class="node-desc">Fetches EDGAR <b>companyfacts</b> (GAAP metrics) + <b>submissions</b> (filing index) → downloads latest 10-K/10-Q HTML → strips HTML → extracts key sections (Items 1, 1A, 7, 7A, 8) → sliding-window chunks → embedding-based ranking.</div>
+        <div class="node-tag">services/sec.py</div>
+      </div>
+      <div class="node node-service">
+        <div class="node-icon">🔍</div>
+        <div class="node-title">Company Resolver</div>
+        <div class="node-desc">Maps free-text ticker/name → SEC CIK. Tries: <b>$TICKER</b> token, exact alias map (Google→Alphabet), exact title, substring, then fuzzy <code>SequenceMatcher</code>. Returns matched / ambiguous / not_found.</div>
+        <div class="node-tag">services/company_resolver.py</div>
+      </div>
+      <div class="node node-service">
+        <div class="node-icon">🤖</div>
+        <div class="node-title">LLM Service</div>
+        <div class="node-desc">Handles all OpenRouter calls: classifiers (temp=0, JSON parse), embeddings (cached), streaming chat completions, and optional web-search tool calls. Builds system prompts for 5 modes: general, SEC-only, RAG-only, mixed, web-assisted.</div>
+        <div class="node-tag">services/llm.py</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="connector">
+    <div class="connector-label">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+      Reads/writes to storage and calls external APIs
+    </div>
+  </div>
+
+  <!-- ══ LAYER 5 – STORAGE + EXTERNAL ══ -->
+  <div class="layer" style="border-color:#be185d; margin-bottom:0;">
+    <div class="section-title" style="color:#f472b6; margin-bottom:18px;">Layer 5 — Storage &amp; External APIs</div>
+    <div class="nodes">
+      <div class="node node-store">
+        <div class="node-icon">🗄️</div>
+        <div class="node-title">ChromaDB</div>
+        <div class="node-desc">Persistent vector database. Collection per RAG config. Stores chunk text + embeddings + metadata (<code>session_id</code>, filename, page, chunk_idx). Cosine similarity space.</div>
+        <div class="node-tag">chroma_db/ on disk</div>
+      </div>
+      <div class="node node-store">
+        <div class="node-icon">💾</div>
+        <div class="node-title">company_tickers.json</div>
+        <div class="node-desc">Full SEC ticker universe (~10k+ companies). Loaded once into memory as <code>CompanyRecord</code> list. Maps CIK ↔ ticker ↔ company title.</div>
+        <div class="node-tag">app/data/ (static file)</div>
+      </div>
+      <div class="node node-store">
+        <div class="node-icon">⚡</div>
+        <div class="node-title">In-Memory TTL Caches</div>
+        <div class="node-desc">5 separate caches: embeddings, SEC company payload, SEC built context, SEC submissions, SEC filing text. SHA256-keyed, monotonic TTL, lazy eviction.</div>
+        <div class="node-tag">services/cache.py</div>
+      </div>
+      <div class="node node-ext">
+        <div class="node-icon">🌐</div>
+        <div class="node-title">OpenRouter API</div>
+        <div class="node-desc"><b>Chat completions</b> (streaming + non-streaming), <b>embeddings</b>, <b>web_search tool</b>. Configurable model per env var. Auth via <code>Authorization: Bearer</code> header.</div>
+        <div class="node-tag">openrouter.ai/api/v1</div>
+      </div>
+      <div class="node node-ext">
+        <div class="node-icon">📋</div>
+        <div class="node-title">SEC EDGAR APIs</div>
+        <div class="node-desc"><b>data.sec.gov</b>: <code>/api/xbrl/companyfacts/CIK{n}.json</code> + <code>/submissions/CIK{n}.json</code>.<br><b>www.sec.gov</b>: <code>/Archives/edgar/…</code> actual filing HTML. Rate-limited; requires User-Agent header.</div>
+        <div class="node-tag">SEC EDGAR (public)</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /diagram-root -->
+
+
+<!-- ══════════════════════════════════════════════════════════════════
+     DETAILED FLOW DIAGRAMS
+     ══════════════════════════════════════════════════════════════════ -->
+<div class="flow-wrap">
+  <div class="flow-title">Request Flow — Step by Step</div>
+  <div class="flow-grid">
+
+    <!-- UPLOAD PATH -->
+    <div class="flow-path">
+      <div class="flow-path-title" style="color:#34d399;">
+        <span style="font-size:1.2rem;">📤</span> Document Upload Path
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#064e3b; color:#34d399;">1</div>
+        <div class="step-body">
+          <strong>User drags/selects file(s) in browser</strong>
+          <span>Browser collects files + reads UUID <code>session_id</code> from memory.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#064e3b; color:#34d399;">2</div>
+        <div class="step-body">
+          <strong>POST /api/documents (multipart)</strong>
+          <span>FormData with <code>files[]</code> + <code>session_id</code> field sent to FastAPI.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#064e3b; color:#34d399;">3</div>
+        <div class="step-body">
+          <strong>RAGService.ingest_upload()</strong>
+          <span>Detects file type. PDF → <code>PdfReader</code> per page. TXT/MD → UTF-8 decode. Splits into paragraphs.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#064e3b; color:#34d399;">4</div>
+        <div class="step-body">
+          <strong>Chunking with overlap</strong>
+          <span>Paragraphs merged into chunks respecting <code>RAG_CHUNK_SIZE</code> (tokens), with <code>RAG_CHUNK_OVERLAP</code> tokens of overlap between consecutive chunks.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#064e3b; color:#34d399;">5</div>
+        <div class="step-body">
+          <strong>Batch embed → LLM Service</strong>
+          <span>Calls <code>embed_texts()</code> in batches via OpenRouter <code>/v1/embeddings</code> endpoint using configured embedding model.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#064e3b; color:#34d399;">6</div>
+        <div class="step-body">
+          <strong>Store in ChromaDB</strong>
+          <span>Each chunk stored with vector + metadata: <code>session_id</code>, <code>document_id</code>, filename, chunk_idx, page number.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#064e3b; color:#34d399;">7</div>
+        <div class="step-body">
+          <strong>Return DocumentUploadResponse</strong>
+          <span>JSON with <code>document_id</code>, filename, chunk count. Browser shows confirmation.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHAT PATH -->
+    <div class="flow-path">
+      <div class="flow-path-title" style="color:#38bdf8;">
+        <span style="font-size:1.2rem;">💬</span> Chat / Query Path
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#0c3444; color:#38bdf8;">1</div>
+        <div class="step-body">
+          <strong>User types message, hits Send</strong>
+          <span>Browser builds JSON: <code>{ messages, session_id, web_search_enabled }</code></span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#0c3444; color:#38bdf8;">2</div>
+        <div class="step-body">
+          <strong>Cache check (chat.py)</strong>
+          <span>Tries "quick SEC" cache by normalized query. If hit → streams cached answer immediately. <strong>Skip to step 12.</strong></span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#0c3444; color:#38bdf8;">3</div>
+        <div class="step-body">
+          <strong>ChatOrchestrator.orchestrate()</strong>
+          <span>Checks if session has uploaded docs. Branches into RAG path or pure-SEC path.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#0c3444; color:#38bdf8;">4</div>
+        <div class="step-body">
+          <strong>LLM Classifier call</strong>
+          <span><code>classify_sec_fetch()</code> or <code>classify_rag_sufficiency()</code>. Non-streaming, temp=0, returns JSON like <code>{"needs_sec": true, "companies": ["Apple"]}</code>.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#0c3444; color:#38bdf8;">5</div>
+        <div class="step-body">
+          <strong>CompanyResolver (if SEC needed)</strong>
+          <span>Resolves company names/tickers to CIK numbers via local JSON lookup. Handles ambiguity → may return clarification event.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#0c3444; color:#38bdf8;">6</div>
+        <div class="step-body">
+          <strong>SEC EDGAR fetch (async)</strong>
+          <span>Fetches <code>companyfacts</code> (GAAP metrics) + <code>submissions</code> (filing index) + downloads latest 10-K/10-Q HTML. All TTL-cached.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#0c3444; color:#38bdf8;">7</div>
+        <div class="step-body">
+          <strong>SEC text extraction + chunking</strong>
+          <span>HTML → plain text. Prioritizes MD&amp;A, Risk Factors, Financial Statements sections. Sliding-window chunks. Embedding-ranked against query.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#0c3444; color:#38bdf8;">8</div>
+        <div class="step-body">
+          <strong>RAG retrieval (if uploads exist)</strong>
+          <span>Query expanded with finance synonyms → embedded → ChromaDB cosine search → distance filter → lexical rerank.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#0c3444; color:#38bdf8;">9</div>
+        <div class="step-body">
+          <strong>Context merge + citation numbering</strong>
+          <span>Orchestrator merges RAG + SEC chunks. Renumbers all citations <b>[1]…[n]</b>. Builds <code>grounded_context</code> string for LLM prompt.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#0c3444; color:#38bdf8;">10</div>
+        <div class="step-body">
+          <strong>Optional: Web context fetch</strong>
+          <span>If <code>web_search_enabled=true</code>, calls <code>fetch_web_context()</code> via OpenRouter <code>openrouter:web_search</code> tool. Extracts URL citations.</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#0c3444; color:#38bdf8;">11</div>
+        <div class="step-body">
+          <strong>stream_chat() → OpenRouter streaming</strong>
+          <span>Selects system prompt (RAG / SEC / Mixed / Web / General). Streams tokens via SSE. Captures usage stats (prompt + completion tokens).</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num" style="background:#0c3444; color:#38bdf8;">12</div>
+        <div class="step-body">
+          <strong>Stream SSE events to browser</strong>
+          <span>Events: <code>status</code> (progress), <code>token</code> (text chunks), <code>citations</code> (JSON array), <code>usage</code> (token counts). Browser renders live.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════════════
+     ORCHESTRATOR DECISION TREE
+     ══════════════════════════════════════════════════════════════════ -->
+<div class="decision-wrap">
+  <div class="decision-title">Orchestrator Decision Logic</div>
+  <div class="decision-tree">
+
+    <svg width="100%" height="620" viewBox="0 0 1100 620" xmlns="http://www.w3.org/2000/svg"
+         style="max-width:100%; font-family: 'Segoe UI', sans-serif;">
+
+      <!-- ── Definitions ── -->
+      <defs>
+        <marker id="ah" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#475569"/>
+        </marker>
+        <marker id="ah-yes" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#34d399"/>
+        </marker>
+        <marker id="ah-no" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#fb923c"/>
+        </marker>
+        <style>
+          .dt-text { fill: #e2e8f0; }
+          .dt-muted { fill: #94a3b8; }
+          .dt-small { font-size: 11px; }
+          .dt-label-yes { fill: #34d399; font-size: 11px; font-weight: 700; }
+          .dt-label-no  { fill: #fb923c; font-size: 11px; font-weight: 700; }
+          .dt-outcome-text { font-size: 12px; font-weight: 700; }
+        </style>
+      </defs>
+
+      <!-- ── START node ── -->
+      <rect x="425" y="10" width="250" height="44" rx="10" fill="#1a1d27" stroke="#5b67f8" stroke-width="2"/>
+      <text x="550" y="28" text-anchor="middle" class="dt-text" font-size="13" font-weight="600">POST /api/chat received</text>
+      <text x="550" y="46" text-anchor="middle" class="dt-muted dt-small">ChatRequest { messages, session_id, web_search_enabled }</text>
+
+      <!-- arrow down -->
+      <line x1="550" y1="54" x2="550" y2="84" stroke="#475569" stroke-width="2" marker-end="url(#ah)"/>
+
+      <!-- ── Diamond 1: Answer cache? ── -->
+      <polygon points="550,90 690,120 550,150 410,120" fill="#1e2a4a" stroke="#5b67f8" stroke-width="2"/>
+      <text x="550" y="115" text-anchor="middle" class="dt-text" font-size="12" font-weight="600">Answer Cache</text>
+      <text x="550" y="133" text-anchor="middle" class="dt-muted dt-small">HIT?</text>
+
+      <!-- YES → right → cached answer -->
+      <line x1="690" y1="120" x2="800" y2="120" stroke="#34d399" stroke-width="2" marker-end="url(#ah-yes)"/>
+      <text x="740" y="113" class="dt-label-yes">YES</text>
+      <rect x="800" y="98" width="170" height="44" rx="8" fill="#064e3b" stroke="#34d399" stroke-width="1.5"/>
+      <text x="885" y="117" text-anchor="middle" class="dt-outcome-text" fill="#34d399">Stream Cached Answer</text>
+      <text x="885" y="133" text-anchor="middle" class="dt-muted dt-small">skip full pipeline</text>
+
+      <!-- NO → down -->
+      <line x1="550" y1="150" x2="550" y2="180" stroke="#fb923c" stroke-width="2" marker-end="url(#ah-no)"/>
+      <text x="561" y="168" class="dt-label-no">NO</text>
+
+      <!-- ── Diamond 2: Has uploads? ── -->
+      <polygon points="550,186 690,216 550,246 410,216" fill="#1e2a4a" stroke="#5b67f8" stroke-width="2"/>
+      <text x="550" y="211" text-anchor="middle" class="dt-text" font-size="12" font-weight="600">Session has</text>
+      <text x="550" y="229" text-anchor="middle" class="dt-text" font-size="12" font-weight="600">uploaded docs?</text>
+
+      <!-- YES → left branch (RAG path) -->
+      <line x1="410" y1="216" x2="230" y2="216" stroke="#34d399" stroke-width="2" marker-end="url(#ah-yes)"/>
+      <text x="315" y="209" class="dt-label-yes">YES</text>
+
+      <!-- NO → right branch (SEC/general path) -->
+      <line x1="690" y1="216" x2="870" y2="216" stroke="#fb923c" stroke-width="2" marker-end="url(#ah-no)"/>
+      <text x="775" y="209" class="dt-label-no">NO</text>
+
+      <!-- ──────────── LEFT BRANCH (has uploads) ──────────── -->
+      <!-- ChromaDB retrieve box -->
+      <rect x="110" y="246" width="240" height="44" rx="8" fill="#1a1d27" stroke="#059669" stroke-width="2"/>
+      <text x="230" y="265" text-anchor="middle" class="dt-text" font-size="12" font-weight="600">ChromaDB Retrieval</text>
+      <text x="230" y="281" text-anchor="middle" class="dt-muted dt-small">embed query → cosine search → rerank</text>
+
+      <line x1="230" y1="216" x2="230" y2="246" stroke="#34d399" stroke-width="2" marker-end="url(#ah-yes)"/>
+
+      <!-- LLM classify RAG sufficiency -->
+      <line x1="230" y1="290" x2="230" y2="318" stroke="#475569" stroke-width="2" marker-end="url(#ah)"/>
+      <polygon points="230,324 330,350 230,376 130,350" fill="#1e2a4a" stroke="#7c3aed" stroke-width="2"/>
+      <text x="230" y="346" text-anchor="middle" class="dt-text" font-size="11" font-weight="600">LLM: RAG</text>
+      <text x="230" y="363" text-anchor="middle" class="dt-text" font-size="11" font-weight="600">sufficient?</text>
+
+      <!-- RAG sufficient → YES → RAG-only outcome -->
+      <line x1="130" y1="350" x2="30" y2="350" stroke="#34d399" stroke-width="2" marker-end="url(#ah-yes)"/>
+      <text x="78" y="343" class="dt-label-yes">YES</text>
+      <rect x="-40" y="328" width="75" height="44" rx="8" fill="#064e3b" stroke="#34d399" stroke-width="1.5"/>
+      <text x="-2" y="348" text-anchor="middle" class="dt-outcome-text" fill="#34d399">RAG-only</text>
+      <text x="-2" y="363" text-anchor="middle" class="dt-muted dt-small">stream</text>
+
+      <!-- RAG not sufficient / SEC needed → down -->
+      <line x1="230" y1="376" x2="230" y2="406" stroke="#fb923c" stroke-width="2" marker-end="url(#ah-no)"/>
+      <text x="241" y="394" class="dt-label-no">NO/SEC</text>
+
+      <!-- LLM classify SEC fetch box for left branch -->
+      <rect x="110" y="406" width="240" height="44" rx="8" fill="#1a1d27" stroke="#7c3aed" stroke-width="2"/>
+      <text x="230" y="425" text-anchor="middle" class="dt-text" font-size="12" font-weight="600">Resolve Companies</text>
+      <text x="230" y="441" text-anchor="middle" class="dt-muted dt-small">CompanyResolver → CIK lookup</text>
+
+      <line x1="230" y1="450" x2="230" y2="478" stroke="#475569" stroke-width="2" marker-end="url(#ah)"/>
+
+      <rect x="110" y="478" width="240" height="44" rx="8" fill="#1a1d27" stroke="#0e7490" stroke-width="2"/>
+      <text x="230" y="497" text-anchor="middle" class="dt-text" font-size="12" font-weight="600">SEC EDGAR Fetch</text>
+      <text x="230" y="513" text-anchor="middle" class="dt-muted dt-small">facts + submissions + filing HTML</text>
+
+      <line x1="230" y1="522" x2="230" y2="550" stroke="#475569" stroke-width="2" marker-end="url(#ah)"/>
+
+      <!-- MIXED outcome -->
+      <rect x="110" y="550" width="240" height="44" rx="8" fill="#451a03" stroke="#fb923c" stroke-width="1.5"/>
+      <text x="230" y="571" text-anchor="middle" class="dt-outcome-text" fill="#fb923c">RAG + SEC Mixed</text>
+      <text x="230" y="585" text-anchor="middle" class="dt-muted dt-small">merged grounded context → stream</text>
+
+      <!-- ──────────── RIGHT BRANCH (no uploads) ──────────── -->
+      <!-- LLM classify_sec_fetch -->
+      <rect x="760" y="246" width="220" height="44" rx="8" fill="#1a1d27" stroke="#7c3aed" stroke-width="2"/>
+      <text x="870" y="265" text-anchor="middle" class="dt-text" font-size="12" font-weight="600">LLM: classify_sec_fetch()</text>
+      <text x="870" y="281" text-anchor="middle" class="dt-muted dt-small">needs_sec? companies? filing_types?</text>
+
+      <line x1="870" y1="216" x2="870" y2="246" stroke="#fb923c" stroke-width="2" marker-end="url(#ah-no)"/>
+
+      <!-- Diamond: needs SEC? -->
+      <line x1="870" y1="290" x2="870" y2="318" stroke="#475569" stroke-width="2" marker-end="url(#ah)"/>
+      <polygon points="870,324 970,350 870,376 770,350" fill="#1e2a4a" stroke="#5b67f8" stroke-width="2"/>
+      <text x="870" y="346" text-anchor="middle" class="dt-text" font-size="11" font-weight="600">needs_sec</text>
+      <text x="870" y="363" text-anchor="middle" class="dt-text" font-size="11" font-weight="600">== true?</text>
+
+      <!-- YES → SEC path -->
+      <line x1="970" y1="350" x2="1060" y2="350" stroke="#34d399" stroke-width="2" marker-end="url(#ah-yes)"/>
+      <text x="1010" y="343" class="dt-label-yes">YES</text>
+      <rect x="1055" y="328" width="100" height="44" rx="8" fill="#1e265e" stroke="#5b67f8" stroke-width="1.5"/>
+      <text x="1105" y="348" text-anchor="middle" class="dt-outcome-text" fill="#a5b4fc">SEC-only</text>
+      <text x="1105" y="363" text-anchor="middle" class="dt-muted dt-small">stream</text>
+
+      <!-- NO → general -->
+      <line x1="870" y1="376" x2="870" y2="406" stroke="#fb923c" stroke-width="2" marker-end="url(#ah-no)"/>
+      <text x="881" y="394" class="dt-label-no">NO</text>
+
+      <!-- web_search enabled? -->
+      <polygon points="870,412 970,438 870,464 770,438" fill="#1e2a4a" stroke="#5b67f8" stroke-width="2"/>
+      <text x="870" y="434" text-anchor="middle" class="dt-text" font-size="11" font-weight="600">web_search</text>
+      <text x="870" y="451" text-anchor="middle" class="dt-text" font-size="11" font-weight="600">enabled?</text>
+
+      <line x1="970" y1="438" x2="1060" y2="438" stroke="#34d399" stroke-width="2" marker-end="url(#ah-yes)"/>
+      <text x="1010" y="431" class="dt-label-yes">YES</text>
+      <rect x="1055" y="416" width="100" height="44" rx="8" fill="#0c3444" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="1105" y="436" text-anchor="middle" class="dt-outcome-text" fill="#38bdf8">Web-assisted</text>
+      <text x="1105" y="451" text-anchor="middle" class="dt-muted dt-small">stream</text>
+
+      <line x1="870" y1="464" x2="870" y2="494" stroke="#fb923c" stroke-width="2" marker-end="url(#ah-no)"/>
+      <text x="881" y="482" class="dt-label-no">NO</text>
+
+      <rect x="760" y="494" width="220" height="44" rx="8" fill="#1a1a2e" stroke="#475569" stroke-width="1.5"/>
+      <text x="870" y="516" text-anchor="middle" class="dt-outcome-text" fill="#94a3b8">General (no grounding)</text>
+      <text x="870" y="530" text-anchor="middle" class="dt-muted dt-small">LLM knowledge only → stream</text>
+
+      <!-- ── FINAL COMMON: stream_chat ── -->
+      <!-- Arrows from outcomes to final stream box (except cached) -->
+      <!-- from RAG-only -->
+      <line x1="35" y1="372" x2="35" y2="595" stroke="#475569" stroke-width="1.5" stroke-dasharray="4,3"/>
+      <line x1="35" y1="595" x2="400" y2="595" stroke="#475569" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#ah)"/>
+      <!-- from mixed -->
+      <line x1="350" y1="594" x2="400" y2="594" stroke="#475569" stroke-width="1.5" stroke-dasharray="4,3"/>
+      <!-- from SEC-only -->
+      <line x1="1105" y1="372" x2="1105" y2="595" stroke="#475569" stroke-width="1.5" stroke-dasharray="4,3"/>
+      <line x1="1105" y1="595" x2="720" y2="595" stroke="#475569" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#ah)"/>
+
+      <rect x="400" y="572" width="320" height="44" rx="10" fill="#1a1d27" stroke="#5b67f8" stroke-width="2"/>
+      <text x="560" y="591" text-anchor="middle" class="dt-text" font-size="13" font-weight="700">stream_chat() → SSE to browser</text>
+      <text x="560" y="608" text-anchor="middle" class="dt-muted dt-small">tokens + citations + usage events</text>
+
+    </svg>
+
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════════════
+     CACHE ARCHITECTURE
+     ══════════════════════════════════════════════════════════════════ -->
+<div style="max-width:1300px; margin: 0 auto 48px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px;">
+  <div class="section-title" style="margin-bottom:20px;">Cache Architecture — TTL Layers</div>
+  <div class="cache-grid">
+    <div class="cache-item">
+      <h4>Answer Cache (L1)</h4>
+      <p>Location: <code>api/chat.py</code><br>
+      Keys: normalized query (quick) or SHA256(context+query) (grounded).<br>
+      TTL: configurable. First cache checked — hits skip entire pipeline.</p>
+    </div>
+    <div class="cache-item">
+      <h4>Embeddings Cache (L2)</h4>
+      <p>Location: <code>services/llm.py</code><br>
+      Key: SHA256(model + text).<br>
+      Avoids redundant OpenRouter <code>/v1/embeddings</code> calls for repeated chunks.</p>
+    </div>
+    <div class="cache-item">
+      <h4>SEC Context Cache (L3)</h4>
+      <p>Location: <code>services/sec.py</code><br>
+      Key: tickers + accession numbers + date range + query.<br>
+      TTL: <code>SEC_CACHE_TTL_SECONDS</code>. Stores fully-ranked text context.</p>
+    </div>
+    <div class="cache-item">
+      <h4>SEC Submissions Cache (L4)</h4>
+      <p>Location: <code>services/sec.py</code><br>
+      Key: CIK.<br>
+      Caches EDGAR <code>/submissions/CIK{n}.json</code> to avoid repeated network calls for the same company.</p>
+    </div>
+    <div class="cache-item">
+      <h4>SEC Filing Text Cache (L5)</h4>
+      <p>Location: <code>services/sec.py</code><br>
+      Key: filing accession number.<br>
+      Stores stripped plain-text of downloaded 10-K/10-Q HTML documents.</p>
+    </div>
+    <div class="cache-item">
+      <h4>SEC Company Facts Cache (L6)</h4>
+      <p>Location: <code>services/sec.py</code><br>
+      Key: CIK.<br>
+      Stores full <code>companyfacts</code> JSON (GAAP metrics) per company.</p>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════════════
+     DATA SCHEMAS
+     ══════════════════════════════════════════════════════════════════ -->
+<div style="max-width:1300px; margin: 0 auto 48px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px;">
+  <div class="section-title" style="margin-bottom:20px;">Key Data Schemas (models/schemas.py + internal)</div>
+  <div class="schema-grid">
+
+    <div class="schema-card">
+      <h4>📨 ChatRequest</h4>
+      <div class="schema-field"><span class="field-name">messages</span><span class="field-type">Message[]</span></div>
+      <div class="schema-field"><span class="field-name">session_id</span><span class="field-type">str?</span></div>
+      <div class="schema-field"><span class="field-name">web_search_enabled</span><span class="field-type">bool</span></div>
+    </div>
+
+    <div class="schema-card">
+      <h4>💬 Message</h4>
+      <div class="schema-field"><span class="field-name">role</span><span class="field-type">"user"|"assistant"|"system"</span></div>
+      <div class="schema-field"><span class="field-name">content</span><span class="field-type">str</span></div>
+    </div>
+
+    <div class="schema-card">
+      <h4>🔗 CitationPayload</h4>
+      <div class="schema-field"><span class="field-name">type</span><span class="field-type">"SEC"|"RAG"|"WEB"</span></div>
+      <div class="schema-field"><span class="field-name">label</span><span class="field-type">str</span></div>
+      <div class="schema-field"><span class="field-name">url</span><span class="field-type">str</span></div>
+      <div class="schema-field"><span class="field-name">snippet</span><span class="field-type">str</span></div>
+    </div>
+
+    <div class="schema-card">
+      <h4>🏗️ OrchestrationResult</h4>
+      <div class="schema-field"><span class="field-name">status</span><span class="field-type">"ok"|"clarification"|"general"</span></div>
+      <div class="schema-field"><span class="field-name">grounded_context</span><span class="field-type">str</span></div>
+      <div class="schema-field"><span class="field-name">citations</span><span class="field-type">CitationPayload[]</span></div>
+      <div class="schema-field"><span class="field-name">system_prompt</span><span class="field-type">str</span></div>
+    </div>
+
+    <div class="schema-card">
+      <h4>📂 ChromaDB Chunk Metadata</h4>
+      <div class="schema-field"><span class="field-name">session_id</span><span class="field-type">str</span></div>
+      <div class="schema-field"><span class="field-name">document_id</span><span class="field-type">str</span></div>
+      <div class="schema-field"><span class="field-name">filename</span><span class="field-type">str</span></div>
+      <div class="schema-field"><span class="field-name">chunk_idx</span><span class="field-type">int</span></div>
+      <div class="schema-field"><span class="field-name">page</span><span class="field-type">int?</span></div>
+    </div>
+
+    <div class="schema-card">
+      <h4>🔎 CompanyResolveResult</h4>
+      <div class="schema-field"><span class="field-name">status</span><span class="field-type">"matched"|"ambiguous"|"not_found"</span></div>
+      <div class="schema-field"><span class="field-name">cik</span><span class="field-type">str?</span></div>
+      <div class="schema-field"><span class="field-name">ticker</span><span class="field-type">str?</span></div>
+      <div class="schema-field"><span class="field-name">title</span><span class="field-type">str?</span></div>
+      <div class="schema-field"><span class="field-name">candidates</span><span class="field-type">CompanyRecord[]?</span></div>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════════════
+     TECH STACK
+     ══════════════════════════════════════════════════════════════════ -->
+<div style="max-width:1300px; margin: 0 auto 48px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px;">
+  <div class="section-title" style="margin-bottom:20px;">Technology Stack</div>
+  <div class="stack-grid">
+    <div class="stack-item">
+      <div class="stack-icon">⚡</div>
+      <div class="stack-text"><strong>FastAPI</strong><span>Async Python web framework + ASGI via uvicorn</span></div>
+    </div>
+    <div class="stack-item">
+      <div class="stack-icon">🗄️</div>
+      <div class="stack-text"><strong>ChromaDB</strong><span>Persistent vector store, cosine similarity, local disk</span></div>
+    </div>
+    <div class="stack-item">
+      <div class="stack-icon">🤖</div>
+      <div class="stack-text"><strong>OpenRouter</strong><span>LLM gateway — chat, embeddings, web search tool</span></div>
+    </div>
+    <div class="stack-item">
+      <div class="stack-icon">📋</div>
+      <div class="stack-text"><strong>SEC EDGAR</strong><span>Public XBRL facts + filings, no auth required</span></div>
+    </div>
+    <div class="stack-item">
+      <div class="stack-icon">📄</div>
+      <div class="stack-text"><strong>pypdf</strong><span>PDF text extraction per page</span></div>
+    </div>
+    <div class="stack-item">
+      <div class="stack-icon">🌐</div>
+      <div class="stack-text"><strong>httpx</strong><span>Async HTTP client for SEC + OpenRouter calls</span></div>
+    </div>
+    <div class="stack-item">
+      <div class="stack-icon">✅</div>
+      <div class="stack-text"><strong>Pydantic v2</strong><span>Request/response validation + settings management</span></div>
+    </div>
+    <div class="stack-item">
+      <div class="stack-icon">🎨</div>
+      <div class="stack-text"><strong>Tailwind CSS (CDN)</strong><span>Frontend styling, no build step</span></div>
+    </div>
+    <div class="stack-item">
+      <div class="stack-icon">📝</div>
+      <div class="stack-text"><strong>marked + DOMPurify</strong><span>Client-side markdown rendering + XSS sanitization</span></div>
+    </div>
+    <div class="stack-item">
+      <div class="stack-icon">🔒</div>
+      <div class="stack-text"><strong>SSE (text/event-stream)</strong><span>Server-Sent Events for real-time token streaming</span></div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SSE EVENT REFERENCE
+     ══════════════════════════════════════════════════════════════════ -->
+<div style="max-width:1300px; margin: 0 auto 48px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px;">
+  <div class="section-title" style="margin-bottom:20px;">SSE Event Protocol (Server → Browser)</div>
+  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:14px;">
+    <div style="background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:14px 16px;">
+      <code style="color:#a78bfa; font-size:0.78rem;">data: {"type":"status","message":"…"}</code>
+      <p style="font-size:0.72rem; color:var(--muted); margin-top:6px; line-height:1.5;">Progress update shown in UI during long operations (company resolution, filing fetch, embedding). Does not count as part of the answer.</p>
+    </div>
+    <div style="background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:14px 16px;">
+      <code style="color:#34d399; font-size:0.78rem;">data: {"type":"token","content":"…"}</code>
+      <p style="font-size:0.72rem; color:var(--muted); margin-top:6px; line-height:1.5;">Single streamed text token from OpenRouter. Browser appends to response buffer and re-renders markdown incrementally.</p>
+    </div>
+    <div style="background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:14px 16px;">
+      <code style="color:#38bdf8; font-size:0.78rem;">data: {"type":"citations","items":[…]}</code>
+      <p style="font-size:0.72rem; color:var(--muted); margin-top:6px; line-height:1.5;">Array of CitationPayload objects — SEC filings, RAG document chunks, or web URLs. Rendered in expandable "Sources" panel.</p>
+    </div>
+    <div style="background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:14px 16px;">
+      <code style="color:#fb923c; font-size:0.78rem;">data: {"type":"usage","prompt_tokens":…}</code>
+      <p style="font-size:0.72rem; color:var(--muted); margin-top:6px; line-height:1.5;">Final token usage from OpenRouter (prompt + completion + total). Displayed as a usage bar at the bottom of the response.</p>
+    </div>
+    <div style="background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:14px 16px;">
+      <code style="color:#f472b6; font-size:0.78rem;">data: {"type":"clarification","message":"…"}</code>
+      <p style="font-size:0.72rem; color:var(--muted); margin-top:6px; line-height:1.5;">Sent when CompanyResolver returns ambiguous results. Prompts user to specify which company they meant. No LLM call is made.</p>
+    </div>
+    <div style="background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:14px 16px;">
+      <code style="color:#94a3b8; font-size:0.78rem;">data: [DONE]</code>
+      <p style="font-size:0.72rem; color:var(--muted); margin-top:6px; line-height:1.5;">Stream termination sentinel. Browser closes the EventSource / fetch reader and finalizes rendering.</p>
+    </div>
+  </div>
+</div>
+
+<p style="text-align:center; color: var(--muted); font-size: 0.78rem; margin-top: 32px;">
+  Associo — Financial AI Associate &nbsp;|&nbsp; System Design Reference &nbsp;|&nbsp; Generated May 2026
+</p>
+
+</body>
+</html>
